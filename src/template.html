@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Từ điển luồng xử lý CallLog theo TypeId</title>
+<style>
+:root{--bg:#f5f7fa;--panel:#fff;--line:#dfe3ea;--txt:#1f2937;--mut:#6b7280;--pri:#1565c0;--left:#10243e;--leftTxt:#cfd9e8;--hi:#fff3b0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:var(--txt);background:var(--bg)}
+#app{display:flex;height:100vh}
+#left{width:340px;min-width:220px;max-width:70vw;background:var(--left);color:var(--leftTxt);display:flex;flex-direction:column}
+#resizer{width:5px;cursor:col-resize;background:#0b1a2e}
+#resizer:hover{background:#1565c0}
+#left .brand{padding:12px 14px 6px;font-weight:700;font-size:16px;color:#fff}
+#left .brand small{display:block;font-weight:400;font-size:11px;color:#8fa3bf;margin-top:2px}
+.sbox{padding:6px 12px}
+.sbox input[type=text],.sbox input[type=search]{width:100%;padding:7px 9px;border-radius:6px;border:1px solid #2d4466;background:#0b1a2e;color:#fff;outline:none}
+.sbox input:focus{border-color:#4aa3ff}
+.fl{display:flex;gap:10px;flex-wrap:wrap;padding:2px 12px 6px;font-size:12px;color:#a9bad2}
+.fl label{cursor:pointer;display:flex;align-items:center;gap:4px}
+#tree{flex:1;overflow:auto;padding:4px 6px 20px}
+.tn{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:5px;cursor:pointer;white-space:nowrap;line-height:1.35}
+.tn:hover{background:#1c3557}
+.tn.sel{background:#1565c0;color:#fff}
+.tn .ar{width:12px;display:inline-block;text-align:center;font-size:10px;color:#8fa3bf;transition:transform .12s}
+.tn.open>.ar{transform:rotate(90deg)}
+.tn .lb{overflow:hidden;text-overflow:ellipsis;flex:1}
+.tn .cnt{font-size:10px;background:#27466e;border-radius:9px;padding:0 6px;color:#cfe3ff}
+.grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7f93b0;padding:10px 8px 3px}
+.kids{margin-left:14px;border-left:1px dashed #2a4467;padding-left:4px;display:none}
+.kids.open{display:block}
+.bd{font-size:9.5px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:3px}
+.bd.pos{background:#ef6c00;color:#fff}
+.bd.off{background:#6b7280;color:#fff}
+.bd.new{background:#2e7d32;color:#fff}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;gap:12px;align-items:center}
+#crumb{flex:1;color:var(--mut);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#qMain{width:340px;padding:7px 10px;border:1px solid var(--line);border-radius:6px}
+#content{flex:1;overflow:auto;padding:18px 24px 60px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+h3{font-size:14.5px;margin:14px 0 6px}
+.sub{color:var(--mut);margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.kv{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kv b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.kv span{font-size:15px}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f7;position:sticky;top:0;z-index:1;cursor:default}
+th.sortable{cursor:pointer}
+tr:hover td{background:#fafcff}
+td.nw{white-space:nowrap}
+.tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:600;color:#fff;margin:1px 2px 1px 0}
+.t-code{background:#1565c0}.t-sp{background:#2e7d32}.t-both{background:#00838f}.t-default{background:#6b7280}.t-none{background:#9ca3af}.t-unknown{background:#b71c1c}
+.t-pos{background:#ef6c00}.t-nopos{background:#9ca3af}
+.t-hi{background:#2e7d32}.t-medium{background:#f9a825;color:#222}.t-low{background:#c62828}
+.chip{display:inline-block;background:#eef2f7;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:1px 2px;font-family:Consolas,monospace;font-size:12px}
+code,.mono{font-family:Consolas,"Courier New",monospace;font-size:12.5px}
+ol.st{margin:4px 0 4px 0;padding-left:22px}
+ol.st li{margin:3px 0}
+ul.ls{margin:4px 0;padding-left:20px}
+a{color:var(--pri);text-decoration:none}a:hover{text-decoration:underline}
+mark{background:var(--hi);padding:0 1px}
+.warn{background:#fff8e1;border:1px solid #ffe08a;border-radius:6px;padding:8px 12px;margin:8px 0}
+.err{background:#fdecea;border:1px solid #f5b7b1;border-radius:6px;padding:8px 12px;margin:8px 0}
+.info{background:#e8f1fd;border:1px solid #b9d4f7;border-radius:6px;padding:8px 12px;margin:8px 0}
+.mut{color:var(--mut)}
+/* flow overview */
+.tl{display:flex;gap:6px;align-items:stretch;flex-wrap:nowrap;overflow:auto;padding:6px 0}
+.stb{min-width:230px;max-width:260px;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.stb .hd{padding:6px 10px;color:#fff;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.stb .bd2{padding:8px 10px;font-size:12.5px;flex:1}
+.arrow{align-self:center;font-size:26px;color:#9aa5b5}
+.stepline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.stepline .sp1{background:#e8f1fd;border:1px solid #b9d4f7;border-radius:16px;padding:3px 12px;font-size:12.5px}
+/* diagram */
+.dgwrap{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.dgbar{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);background:#f8fafc;flex-wrap:wrap}
+.dgbar button{border:1px solid var(--line);background:#fff;border-radius:5px;padding:3px 9px;cursor:pointer}
+.dgbar button.on{background:#1565c0;color:#fff;border-color:#1565c0}
+.dgsvg{width:100%;height:620px;display:block;cursor:grab;background-image:radial-gradient(#e5e9f0 1px,transparent 1px);background-size:18px 18px}
+.dgsvg.big{height:78vh}
+.dginfo{position:absolute;right:8px;top:46px;width:330px;max-height:calc(100% - 60px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:10px 12px;font-size:12.5px;display:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 10px;border-top:1px solid var(--line);background:#fafbfc;font-size:12px}
+.lg{display:flex;align-items:center;gap:5px}
+.sw{width:15px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.sw.t{background-image:linear-gradient(135deg,rgba(255,255,255,.65) 50%,transparent 50%)}
+.sw.dash{border-style:dashed}
+svg text{font-family:"Segoe UI",Roboto,Arial,sans-serif;pointer-events:none}
+.nd{cursor:pointer}
+.nd.dim,.ed.dim{opacity:.13}
+.ed path{fill:none;stroke:#8b97a8;stroke-width:1.4}
+.ed.back path{stroke-dasharray:5 3}
+.ed.hl path{stroke:#d32f2f;stroke-width:2.2}
+.ed text{font-size:10px;fill:#4b5563;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.tree-cat .row{padding:2px 0}
+.st1{color:#2e7d32;font-weight:600}.st0{color:#b71c1c;font-weight:600}.st2{color:#6b7280;font-weight:600}
+.hide{display:none!important}
+.sec-nav{position:sticky;top:-18px;background:var(--bg);padding:6px 0;z-index:3;display:flex;gap:6px;flex-wrap:wrap}
+.sec-nav a{background:#fff;border:1px solid var(--line);border-radius:14px;padding:2px 11px;font-size:12.5px}
+.sec-nav a.cur{background:#1565c0;color:#fff;border-color:#1565c0}
+.sres{padding:8px 10px;border-bottom:1px solid var(--line);background:#fff}
+.sres .sn{color:var(--mut);font-size:12px}
+@media print{#left,#resizer,#top{display:none}#content{overflow:visible}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <div class="brand">📖 CallLog TypeId Dictionary<small id="gen"></small></div>
+    <div class="sbox"><input type="search" id="qLeft" placeholder="Tìm TypeId / tên / SP / bảng / nội dung… (Enter = tìm toàn văn)"></div>
+    <div class="fl">
+      <label><input type="checkbox" id="fPos"> chỉ POS</label>
+      <label><input type="checkbox" id="fSp"> tạo từ SP</label>
+      <label><input type="checkbox" id="fCode"> tạo từ code</label>
+      <a href="#" id="expAll" style="color:#8fc1ff">mở hết</a> <a href="#" id="colAll" style="color:#8fc1ff">đóng hết</a>
+    </div>
+    <div id="tree"></div>
+  </aside>
+  <div id="resizer"></div>
+  <section id="main">
+    <div id="top"><div id="crumb"></div><input type="search" id="qMain" placeholder="Tìm kiếm toàn văn (Enter)…"></div>
+    <div id="content"></div>
+  </section>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+</script>
+<script>
+"use strict";
+/* ============ helpers ============ */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const arr=v=>v==null?[]:Array.isArray(v)?v:[v];
+const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const STAGES=[['create','Tạo mới','➕'],['conversation','Trao đổi (Conversation)','💬'],['reply','Trả lời (Reply)','↩️'],['changeStep','ChangeStep','⏭️'],['complete','Hoàn tất (Complete)','✅'],['other','Khác (hủy/job/email/…)','🔧']];
+const STAGE_NAME=Object.fromEntries(STAGES.map(s=>[s[0],s[1]]));
+const MODE={code:['Code C# (màn hình)','t-code'],sp:['Stored Procedure','t-sp'],both:['Code + SP','t-both'],default:['Nhánh mặc định','t-default'],none:['Không có','t-none'],unknown:['Chưa xác định','t-unknown']};
+const modeTag=m=>{const x=MODE[m]||[m||'?','t-none'];return `<span class="tag ${x[1]}">${esc(x[0])}</span>`};
+const KIND_LABEL={ui:'UI / View / JS',controller:'Controller (C# action)',csharp:'Code C# khác (helper/service/rule engine)',sp:'Stored Procedure / Function',table:'Bảng',api:'API / dịch vụ ngoài',job:'Job / auto / schedule'};
+const KIND_COLOR={ui:'#90a4ae',controller:'#1565c0',csharp:'#42a5f5',api:'#00bcd4',job:'#fdd835'};
+const DB_COLOR={FRTCallLogV2:'#2e7d32',POS_HNI:'#ef6c00',FRT_POS:'#c62828',FRTInsideV2:'#6a1b9a',FRT_BW:'#6d4c41',MPOS:'#ad1457',FRT_MDM:'#00695c',FRT_USERVICE:'#9e9d24',FRTWARRANTY_BETA:'#795548',FRTCallLogPharmacy:'#4e342e',FRTCallCenter_CSKH:'#37474f',FRT_CUSTOMIZE:'#ff7043',FRT_INTERGRATION:'#5c6bc0',master:'#616161'};
+const PAL=['#7b1fa2','#c2185b','#512da8','#0097a7','#689f38','#f57c00','#455a64','#8d6e63','#d84315','#3949ab'];
+function dbColor(db){db=normDb(db);if(DB_COLOR[db])return DB_COLOR[db];let h=0;for(const c of db)h=(h*31+c.charCodeAt(0))>>>0;return DB_COLOR[db]=PAL[h%PAL.length]}
+function normDb(db){db=String(db||'').trim();if(!db)return 'FRTCallLogV2';if(/^FRTCallLogV2/i.test(db))return 'FRTCallLogV2';return db}
+const isPosDb=db=>/^(POS_HNI|FRT_POS)$/i.test(normDb(db));
+function nodeColor(n){return (n.kind==='sp'||n.kind==='table')?dbColor(n.db):(KIND_COLOR[n.kind]||'#999')}
+function hl(text,q){const t=esc(text);if(!q)return t;const toks=norm(q).split(/\s+/).filter(Boolean);if(!toks.length)return t;
+  // diacritic-insensitive highlight on original string
+  const src=String(text);let out='',i=0;const ns=norm(src);
+  if(ns.length!==src.length)return t;
+  const marks=new Array(src.length).fill(false);
+  for(const tk of toks){let p=0;while((p=ns.indexOf(tk,p))>=0){for(let k=p;k<p+tk.length;k++)marks[k]=true;p+=tk.length}}
+  let cur=false;let buf='';for(let k=0;k<src.length;k++){if(marks[k]!==cur){out+=cur?'<mark>'+esc(buf)+'</mark>':esc(buf);buf='';cur=marks[k]}buf+=src[k]}
+  out+=cur?'<mark>'+esc(buf)+'</mark>':esc(buf);return out}
+const T=DATA.types, TBY=Object.fromEntries(T.map(t=>[t.typeId,t]));
+const catName=id=>{const c=DATA.cats.find(x=>x.Id==id);return c?c.Description:''};
+function evChips(ev){return arr(ev).flatMap(e=>String(e).split(/\s*;\s*|,\s+(?=SP:|Controllers|Views|Scripts|RuleEngines|DB:|Models|Helpers)/)).filter(Boolean).map(e=>`<span class="chip">${esc(e)}</span>`).join('')}
+function list(a,cls='ls'){a=arr(a);return a.length?`<ul class="${cls}">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<span class="mut">—</span>'}
+function olist(a){a=arr(a);return a.length?`<ol class="st">${a.map(x=>`<li>${esc(String(x).replace(/^\s*\d+[\.\)]\s*/,''))}</li>`).join('')}</ol>`:'<span class="mut">—</span>'}
+const posBadge=t=>t.usesPOS?'<span class="tag t-pos" title="Luồng có gọi SP/bảng POS_HNI hoặc FRT_POS">POS</span>':'<span class="tag t-nopos">không POS</span>';
+const confTag=c=>`<span class="tag t-${c==='high'?'hi':c==='low'?'low':'medium'}">${esc(c||'?')}</span>`;
+function fmtStatus(s){return s==1?'<span class="st1">Active(1)</span>':s==0?'<span class="st0">Inactive(0)</span>':'<span class="st2">Deleted(2)</span>'}
+
+/* ============ search index ============ */
+const SIDX=[];
+function addIdx(t,sec,label,parts){const text=parts.flat(5).filter(x=>x!=null&&x!=='').map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' \n ');SIDX.push({t:t.typeId,sec,label,text,n:norm(text)})}
+T.forEach(t=>{
+  addIdx(t,'overview','Tổng quan',[t.typeId,t.typeName,t.parentName,t.summary,t.createdBy,t.stepsInfo&&t.stepsInfo.map(s=>[s.stepNo,s.name,s.who,s.note])]);
+  STAGES.forEach(([k,n])=>{const s=t.stages&&t.stages[k];if(!s)return;addIdx(t,k,n,[s.mode,s.summary,s.inputs,s.validation,s.assign,s.steps,s.evidence,t.nodes.filter(x=>x.stage===k).map(x=>[x.label,x.desc,x.file])])});
+  addIdx(t,'sps','SP đã gọi',[t.sps.map(s=>[s.name,s.db,s.caller,s.purpose,s.crossDb])]);
+  addIdx(t,'tables','Bảng & API ngoài',[t.tables,t.externalCalls]);
+  if(t.usesPOS)addIdx(t,'pos','Tham chiếu POS',[t.posRefs]);
+  addIdx(t,'prod','Khác biệt PROD vs BETA',[t.prod&&[t.prod.summary,t.prod.differences,t.prod.notes,t.prod.betaOnly,t.prod.prodOnly]]);
+  addIdx(t,'notes','Lưu ý & chưa xác minh',[t.potentialIssues,t.unknowns]);
+  addIdx(t,'code','Sơ đồ chi tiết code',[t.nodes.map(n=>[n.label,n.file,n.desc])]);
+});
+function search(q){const toks=norm(q).split(/\s+/).filter(Boolean);if(!toks.length)return[];
+  const out=[];for(const e of SIDX){let ok=true,sc=0;for(const k of toks){const p=e.n.indexOf(k);if(p<0){ok=false;break}sc+=1+(p<200?1:0)}if(!ok)continue;
+    const p=e.n.indexOf(toks[0]);const raw=e.text;let a=Math.max(0,p-60);const sn=raw.substr(a,200).replace(/\s*\n\s*/g,' ');out.push({t:e.t,sec:e.sec,label:e.label,sn:(a>0?'…':'')+sn+'…',score:sc+(String(e.t)===q.trim()?50:0)})}
+  out.sort((a,b)=>b.score-a.score||a.t-b.t);return out}
+function typeMatches(t,q){const toks=norm(q).split(/\s+/).filter(Boolean);if(!toks.length)return true;
+  const head=norm(t.typeId+' '+t.typeName);if(toks.every(k=>head.includes(k)))return 2;
+  const all=SIDX.filter(e=>e.t===t.typeId).map(e=>e.n).join(' ');return toks.every(k=>all.includes(k))?1:0}
+
+/* ============ tree ============ */
+const TOP_PAGES=[['home','🏠 Giới thiệu & cách đọc'],['legend','🎨 Chú giải màu sơ đồ'],['prodcmp','🔀 So sánh Production vs Beta (toàn DB)'],['matrix','📊 Bảng tổng hợp 50 TypeId'],['pos','🅿️ Danh sách TypeId gọi POS'],['spidx','🗂️ Chỉ mục Stored Procedure'],['cats','⚙️ Kế hoạch active/inactive Categories']];
+const SUBS=t=>[['overview','📋 Tổng quan'],['prod','🔀 Khác biệt PROD vs BETA ('+((t.prod&&t.prod.differences)||[]).length+')'],['flow','🗺️ Sơ đồ luồng tổng quát'],['code','🧩 Sơ đồ chi tiết code'],['create','➕ Tạo mới'],['conversation','💬 Trao đổi (Conversation)'],['reply','↩️ Trả lời (Reply)'],['changeStep','⏭️ ChangeStep'],['complete','✅ Hoàn tất (Complete)'],['other','🔧 Khác (hủy/job/email)'],['sps','🗃️ SP đã gọi ('+t.sps.length+')'],['tables','📦 Bảng & API ngoài'],...(t.usesPOS?[['pos','🅿️ Tham chiếu POS ('+t.posRefs.length+')']]:[]),['notes','⚠️ Lưu ý & chưa xác minh']];
+let openSet=new Set(JSON.parse(sessionStorage.getItem('open')||'[]'));
+function buildTree(){
+  const sc0=document.getElementById('tree').scrollTop;
+  const q=$('#qLeft').value.trim(), fp=$('#fPos').checked, fs=$('#fSp').checked, fc=$('#fCode').checked;
+  let h='<div class="grp">Tổng quan</div>';
+  TOP_PAGES.forEach(([k,l])=>h+=`<div class="tn" data-h="#/${k}"><span class="ar"></span><span class="lb">${l}</span></div>`);
+  let n=0,hh='';
+  T.forEach(t=>{
+    if(fp&&!t.usesPOS)return; if(fs&&!/sp|both/.test(t.stages.create.mode||t.createdBy))return; if(fc&&!/code|both/.test(t.stages.create.mode||t.createdBy))return;
+    let m=2;if(q){m=typeMatches(t,q);if(!m)return}
+    n++;const op=openSet.has(t.typeId)||(q&&m);
+    hh+=`<div><div class="tn ${op?'open':''}" data-t="${t.typeId}"><span class="ar">▶</span><span class="lb" title="${esc(t.typeName)}">${t.typeId} - ${hl(t.typeName,q)}</span>${t.usesPOS?'<span class="bd pos">POS</span>':''}</div><div class="kids ${op?'open':''}" data-k="${t.typeId}">`+
+      SUBS(t).map(([k,l])=>`<div class="tn" data-h="#/t/${t.typeId}/${k}"><span class="ar"></span><span class="lb">${l}</span></div>`).join('')+`</div></div>`;
+  });
+  h+=`<div class="grp">Danh sách CallLog (${n}/${T.length})</div>`+hh;
+  $('#tree').innerHTML=h;$('#tree').scrollTop=sc0;markSel();
+}
+function markSel(){const cur=location.hash||'#/home';$$('#tree .tn[data-h]').forEach(e=>e.classList.toggle('sel',e.dataset.h===cur))}
+$('#tree').addEventListener('click',e=>{const tn=e.target.closest('.tn');if(!tn)return;
+  if(tn.dataset.h){location.hash=tn.dataset.h;return}
+  if(tn.dataset.t){const id=+tn.dataset.t;const k=$(`.kids[data-k="${id}"]`);const o=!k.classList.contains('open');k.classList.toggle('open',o);tn.classList.toggle('open',o);o?openSet.add(id):openSet.delete(id);sessionStorage.setItem('open',JSON.stringify([...openSet]));
+    if(o&&!location.hash.startsWith('#/t/'+id))location.hash=`#/t/${id}/overview`}});
+$('#expAll').onclick=e=>{e.preventDefault();T.forEach(t=>openSet.add(t.typeId));buildTree()};
+$('#colAll').onclick=e=>{e.preventDefault();openSet.clear();buildTree()};
+['fPos','fSp','fCode'].forEach(i=>$('#'+i).onchange=buildTree);
+let tmr;$('#qLeft').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(buildTree,160);$('#qMain').value=$('#qLeft').value});
+$('#qLeft').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('#qLeft').value.trim())location.hash='#/search/'+encodeURIComponent($('#qLeft').value.trim())});
+$('#qMain').addEventListener('keydown',e=>{if(e.key==='Enter'&&$('#qMain').value.trim()){$('#qLeft').value=$('#qMain').value;buildTree();location.hash='#/search/'+encodeURIComponent($('#qMain').value.trim())}});
+(function(){const r=$('#resizer'),l=$('#left');let d=false;r.onmousedown=()=>{d=true;document.body.style.userSelect='none'};document.onmouseup=()=>{d=false;document.body.style.userSelect=''};document.onmousemove=e=>{if(d)l.style.width=Math.max(220,e.clientX)+'px'}})();
+
+/* ============ diagram ============ */
+const NW=210,NH=48,XG=80,YG=16;
+function wrap(s,n){s=String(s||'');if(s.length<=n)return[s];let i=s.lastIndexOf(' ',n);if(i<8)i=n;let a=s.slice(0,i),b=s.slice(i).trim();if(b.length>n)b=b.slice(0,n-1)+'…';return[a,b]}
+function layoutGraph(nodes,edges){
+  const ids=nodes.map(n=>n.id),idx=new Map(ids.map((id,i)=>[id,i]));
+  const out=ids.map(()=>[]),inn=ids.map(()=>[]);
+  edges.forEach(e=>{const a=idx.get(e.from),b=idx.get(e.to);if(a==null||b==null||a===b)return;out[a].push(b)});
+  // remove back edges via DFS
+  const state=new Array(ids.length).fill(0),back=new Set();
+  const order=[...ids.keys()];
+  const hasIn=new Array(ids.length).fill(false);out.forEach(l=>l.forEach(b=>hasIn[b]=true));
+  const roots=order.filter(i=>!hasIn[i]).concat(order);
+  const dfs=u=>{state[u]=1;for(const v of out[u]){if(state[v]===0)dfs(v);else if(state[v]===1)back.add(u+'>'+v)}state[u]=2};
+  roots.forEach(r=>{if(state[r]===0)dfs(r)});
+  const fwd=ids.map(()=>[]);out.forEach((l,u)=>l.forEach(v=>{if(!back.has(u+'>'+v)){fwd[u].push(v);inn[v].push(u)}}));
+  // longest path layering via topological order
+  const layer=new Array(ids.length).fill(0),indeg=inn.map(l=>l.length),q=[];indeg.forEach((d,i)=>{if(d===0)q.push(i)});
+  while(q.length){const u=q.shift();for(const v of fwd[u]){layer[v]=Math.max(layer[v],layer[u]+1);if(--indeg[v]===0)q.push(v)}}
+  const L=Math.max(0,...layer)+1,cols=Array.from({length:L},()=>[]);ids.forEach((_,i)=>cols[layer[i]].push(i));
+  // barycenter sweeps
+  const pos=new Array(ids.length).fill(0);cols.forEach(c=>c.forEach((n,i)=>pos[n]=i));
+  for(let it=0;it<6;it++){
+    const down=it%2===0;const seq=down?[...Array(L).keys()]:[...Array(L).keys()].reverse();
+    for(const li of seq){const c=cols[li];const bc=new Map();c.forEach(n=>{const nb=down?inn[n]:fwd[n];bc.set(n,nb.length?nb.reduce((s,m)=>s+pos[m],0)/nb.length:pos[n])});c.sort((a,b)=>bc.get(a)-bc.get(b));c.forEach((n,i)=>pos[n]=i)}}
+  const P={};let maxY=0;cols.forEach((c,li)=>c.forEach((n,i)=>{P[ids[n]]={x:li*(NW+XG),y:i*(NH+YG),layer:li};maxY=Math.max(maxY,i*(NH+YG)+NH)}));
+  // center columns vertically
+  cols.forEach((c,li)=>{const h=c.length*(NH+YG)-YG,off=(maxY-h)/2;c.forEach(n=>P[ids[n]].y+=off)});
+  return{P,W:L*(NW+XG)-XG,H:maxY,back}}
+function renderDiagram(host,t,stage,opts={}){
+  const allN=t.nodes,allE=t.edges;
+  const st=stage||'all';
+  let nodes,edges;
+  if(st==='all'){nodes=allN;edges=allE}else{
+    edges=allE.filter(e=>e.stage===st);const set=new Set();edges.forEach(e=>{set.add(e.from);set.add(e.to)});allN.filter(n=>n.stage===st).forEach(n=>set.add(n.id));
+    nodes=allN.filter(n=>set.has(n.id))}
+  if(!nodes.length){host.innerHTML='<div class="warn">Không có node nào cho giai đoạn này.</div>';return}
+  const {P,W,H,back}=layoutGraph(nodes,edges);
+  const pad=30,vw=W+pad*2,vh=H+pad*2;
+  const dbs=[...new Set(nodes.filter(n=>n.kind==='sp'||n.kind==='table').map(n=>normDb(n.db)))],kinds=[...new Set(nodes.map(n=>n.kind))];
+  const uid='d'+Math.random().toString(36).slice(2,8);
+  let svg=`<svg class="dgsvg ${opts.big?'big':''}" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="xMinYMin meet"><defs><marker id="${uid}a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#8b97a8"/></marker><marker id="${uid}h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#d32f2f"/></marker></defs><g class="vp" transform="translate(${pad},${pad})">`;
+  edges.forEach((e,i)=>{const a=P[e.from],b=P[e.to];if(!a||!b||e.from===e.to)return;
+    const bk=a.layer>=b.layer;let x1=a.x+NW,y1=a.y+NH/2,x2=b.x,y2=b.y+NH/2,d;
+    if(bk){x1=a.x+NW/2;y1=a.y+NH;x2=b.x+NW/2;y2=b.y;const m=Math.max(y1,y2)+30;d=`M${x1},${y1} C${x1+60},${m} ${x2-60},${m} ${x2},${y2+NH}`;y2=y2+NH}
+    else{const dx=Math.max(40,(x2-x1)/2);d=`M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`}
+    const lb=e.label?wrap(e.label,26)[0]:'';
+    svg+=`<g class="ed ${bk?'back':''}" data-f="${esc(e.from)}" data-to="${esc(e.to)}"><path d="${d}" marker-end="url(#${uid}a)"/>${lb?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-4}" text-anchor="middle">${esc(lb)}</text>`:''}</g>`});
+  nodes.forEach(n=>{const p=P[n.id];const c=nodeColor(n);const isT=n.kind==='table',dark=n.kind==='job';
+    const tag={ui:'UI',controller:'CTRL',csharp:'C#',sp:'SP',table:'TBL',api:'API',job:'JOB'}[n.kind]||n.kind;
+    const dbn=(n.kind==='sp'||n.kind==='table')?normDb(n.db):'';
+    const ls=wrap(n.label,27);const fill=isT?c+'26':c;const tc=isT||dark?'#1f2937':'#fff';
+    const pos=isPosDb(dbn);
+    svg+=`<g class="nd" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})" ${n.prodStatus==='betaOnly'?'opacity=".5"':''}><rect width="${NW}" height="${NH}" rx="${n.kind==='ui'?20:n.kind==='table'?4:7}" fill="${fill}" stroke="${pos?'#b71c1c':c}" stroke-width="${pos?3:1.5}" ${n.kind==='api'||n.kind==='ui'?'stroke-dasharray="5 3"':''}/>
+      <text x="7" y="11" font-size="8.5" font-weight="700" fill="${tc}" opacity=".85">${tag}${dbn?' · '+esc(dbn):''}${n.stage&&st==='all'?'  ['+n.stage+']':''}</text>
+      <text x="7" y="${ls.length>1?25:31}" font-size="11.5" font-weight="600" fill="${tc}">${esc(ls[0])}</text>${ls[1]?`<text x="7" y="39" font-size="11.5" font-weight="600" fill="${tc}">${esc(ls[1])}</text>`:''}${n.prodStatus==='changed'?`<g><circle cx="${NW-4}" cy="4" r="9" fill="#f9a825" stroke="#fff"/><text x="${NW-4}" y="8" text-anchor="middle" font-size="11" font-weight="800" fill="#222">Δ</text></g>`:n.prodStatus==='betaOnly'?`<g><rect x="${NW-62}" y="-8" width="62" height="15" rx="7" fill="#c62828"/><text x="${NW-31}" y="3" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">chỉ BETA</text></g>`:n.prodStatus==='prodOnly'?`<g><rect x="${NW-62}" y="-8" width="62" height="15" rx="7" fill="#00838f"/><text x="${NW-31}" y="3" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">chỉ PROD</text></g>`:n.prodStatus==='unverified'?`<g><circle cx="${NW-4}" cy="4" r="8" fill="#9ca3af" stroke="#fff"/><text x="${NW-4}" y="8" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">?</text></g>`:''}</g>`});
+  svg+='</g></svg>';
+  const lg=[...kinds.filter(k=>k!=='sp'&&k!=='table').map(k=>`<span class="lg"><span class="sw ${k==='api'||k==='ui'?'dash':''}" style="background:${KIND_COLOR[k]}"></span>${esc(KIND_LABEL[k])}</span>`),
+    ...dbs.map(d=>`<span class="lg"><span class="sw" style="background:${dbColor(d)}"></span>SP · ${esc(d)}${isPosDb(d)?' (POS)':''}</span><span class="lg"><span class="sw t" style="background:${dbColor(d)}"></span>Bảng · ${esc(d)}</span>`)];
+  const tabs=opts.tabs?`<span class="mut">Giai đoạn:</span>`+[['all','Tất cả'],...STAGES.map(s=>[s[0],s[1].split(' ')[0]+(s[0]==='conversation'?'':'')])].map(([k,l])=>`<button data-st="${k}" class="${k===st?'on':''}">${esc(l)}</button>`).join(''):'';
+  host.innerHTML=`<div class="dgwrap"><div class="dgbar">${tabs}<span style="flex:1"></span><button data-z="in">＋</button><button data-z="out">－</button><button data-z="fit">Fit</button><button data-z="svg">⬇ SVG</button></div>${svg}<div class="dginfo"></div><div class="legend">${lg.join('')}<span class="lg"><span class="sw" style="background:#fff;border:3px solid #b71c1c"></span>viền đỏ dày = đối tượng thuộc DB POS (POS_HNI/FRT_POS)</span><span class="lg">nét đứt cong = gọi ngược/vòng lặp</span><span class="lg"><b style="background:#f9a825;border-radius:9px;padding:0 5px">Δ</b> khác giữa PROD và BETA</span><span class="lg"><b style="background:#c62828;color:#fff;border-radius:7px;padding:0 5px;font-size:10px">chỉ BETA</b> không có ở production (mờ)</span><span class="lg"><b style="background:#00838f;color:#fff;border-radius:7px;padding:0 5px;font-size:10px">chỉ PROD</b></span><span class="lg"><b style="background:#9ca3af;color:#fff;border-radius:9px;padding:0 6px">?</b> DB khác, chưa có bản PROD</span></div></div>`;
+  const wrapEl=host.querySelector('.dgwrap'),sv=wrapEl.querySelector('svg'),vp=sv.querySelector('.vp'),info=wrapEl.querySelector('.dginfo');
+  let sc=1,tx=pad,ty=pad;const apply=()=>vp.setAttribute('transform',`translate(${tx},${ty}) scale(${sc})`);
+  const fit=()=>{const r=sv.getBoundingClientRect();const k=Math.min(1,(r.width)/(vw)*1,(r.height)/(vh));sc=Math.max(.25,k*0.98);tx=pad*sc;ty=pad*sc;apply()};
+  sv.setAttribute('viewBox',`0 0 ${sv.getBoundingClientRect().width||1000} ${sv.getBoundingClientRect().height||620}`);
+  setTimeout(()=>{const r=sv.getBoundingClientRect();sv.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);fit()},0);
+  sv.addEventListener('wheel',e=>{e.preventDefault();const r=sv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=e.deltaY<0?1.12:1/1.12,ns=Math.min(2.5,Math.max(.15,sc*k));tx=mx-(mx-tx)*(ns/sc);ty=my-(my-ty)*(ns/sc);sc=ns;apply()},{passive:false});
+  let drag=null;sv.addEventListener('mousedown',e=>{if(e.target.closest('.nd'))return;drag={x:e.clientX-tx,y:e.clientY-ty};sv.style.cursor='grabbing'});
+  window.addEventListener('mousemove',e=>{if(drag){tx=e.clientX-drag.x;ty=e.clientY-drag.y;apply()}});window.addEventListener('mouseup',()=>{drag=null;sv.style.cursor=''});
+  wrapEl.querySelector('.dgbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.st){renderDiagram(host,t,b.dataset.st==='all'?null:b.dataset.st,opts);return}
+    if(b.dataset.z==='in'){sc=Math.min(2.5,sc*1.2);apply()}else if(b.dataset.z==='out'){sc=Math.max(.15,sc/1.2);apply()}else if(b.dataset.z==='fit')fit();
+    else if(b.dataset.z==='svg'){const s=new XMLSerializer().serializeToString(sv);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=`calllog_${t.typeId}_${st}.svg`;a.click()}});
+  const nmap=Object.fromEntries(nodes.map(n=>[n.id,n]));
+  function clearHL(){$$('.nd,.ed',sv).forEach(x=>x.classList.remove('dim','hl'));$$('.ed path',sv).forEach(p=>p.setAttribute('marker-end',`url(#${uid}a)`))}
+  sv.addEventListener('click',e=>{const g=e.target.closest('.nd');clearHL();if(!g){info.style.display='none';return}
+    const id=g.dataset.id,n=nmap[id];const rel=new Set([id]);
+    $$('.ed',sv).forEach(ed=>{const hit=ed.dataset.f===id||ed.dataset.to===id;if(hit){rel.add(ed.dataset.f);rel.add(ed.dataset.to);ed.classList.add('hl');ed.querySelector('path').setAttribute('marker-end',`url(#${uid}h)`)}else ed.classList.add('dim')});
+    $$('.nd',sv).forEach(x=>{if(!rel.has(x.dataset.id))x.classList.add('dim')});
+    const dbn=(n.kind==='sp'||n.kind==='table')?normDb(n.db):'';
+    const ins=edges.filter(x=>x.to===id).map(x=>nmap[x.from]&&nmap[x.from].label).filter(Boolean),outs=edges.filter(x=>x.from===id).map(x=>nmap[x.to]&&nmap[x.to].label).filter(Boolean);
+    info.style.display='block';info.innerHTML=`<div style="font-weight:700;font-size:14px;color:${nodeColor(n)}">${esc(n.label)}</div><div class="mut">${esc(KIND_LABEL[n.kind]||n.kind)}${dbn?' · DB: <b>'+esc(dbn)+'</b>'+(isPosDb(dbn)?' <span class="tag t-pos">POS</span>':''):''}${n.stage?' · giai đoạn: '+esc(STAGE_NAME[n.stage]||n.stage):''}</div>${n.file?`<div style="margin:6px 0"><span class="chip">${esc(n.file)}</span></div>`:''}${n.prodStatus?`<div style="margin:4px 0">Production: ${prodTag(n)}</div>`:''}<div>${esc(n.desc||'')}</div>${ins.length?`<div style="margin-top:6px"><b>Được gọi bởi:</b> ${ins.map(esc).join(' · ')}</div>`:''}${outs.length?`<div style="margin-top:4px"><b>Gọi tới:</b> ${outs.map(esc).join(' · ')}</div>`:''}`});
+}
+
+/* ============ flow overview (tổng quát) ============ */
+function renderFlow(t){
+  const steps=(t.stepsInfo||[]).map(s=>`<span class="sp1"><b>Bước ${esc(s.stepNo)}</b>: ${esc(s.name)}</span>`).join('<span class="arrow" style="font-size:16px">→</span>');
+  const col={code:'#1565c0',sp:'#2e7d32',both:'#00838f',default:'#6b7280',none:'#9ca3af',unknown:'#b71c1c'};
+  let h=`<h2>Các bước nghiệp vụ (StepNo)</h2><div class="stepline">${steps||'<span class="mut">Không có dữ liệu bước</span>'}</div>`;
+  h+=`<h2>Luồng tổng quát: Tạo mới → Trao đổi → Trả lời → ChangeStep → Hoàn tất</h2><div class="tl">`;
+  STAGES.slice(0,5).forEach(([k,n,ic],i)=>{const s=t.stages[k]||{};const nd=t.nodes.filter(x=>x.stage===k&&['controller','sp','job','api','csharp','ui'].includes(x.kind)).slice(0,7);
+    h+=`${i?'<div class="arrow">➜</div>':''}<div class="stb"><div class="hd" style="background:${col[s.mode]||'#6b7280'}"><span>${ic} ${esc(n)}</span><span style="font-size:11px;font-weight:600">${esc((MODE[s.mode]||[s.mode])[0])}</span></div><div class="bd2"><div>${esc((s.summary||'').slice(0,330))}${(s.summary||'').length>330?'…':''}</div><div style="margin-top:6px">${nd.map(x=>`<div style="margin:2px 0"><span class="sw ${x.kind==='table'?'t':''}" style="background:${nodeColor(x)}"></span> <span style="font-size:11.5px">${esc(x.label)}</span></div>`).join('')}</div><div style="margin-top:6px"><a href="#/t/${t.typeId}/${k}">Chi tiết ›</a></div></div></div>`});
+  h+=`</div>`;
+  const o=t.stages.other||{};h+=`<div class="card"><b>🔧 Nhánh khác:</b> ${esc(o.summary||'—')} <a href="#/t/${t.typeId}/other">Chi tiết ›</a></div>`;
+  h+=`<div class="info">Luồng chuẩn của CallLog: <b>Tạo mới</b> (màn hình Create / SP của hệ thống khác) → người xử lý <b>Trao đổi</b> (Conversation, không đổi bước) và/hoặc <b>Trả lời</b> (Reply) → <b>ChangeStep</b> (chuyển sang bước kế tiếp, StepNo+1) → <b>Complete</b> (đóng calllog, Status=4). Mỗi type có thể bỏ qua/tự động một số bước. Xem sơ đồ chi tiết code ở mục kế tiếp.</div>`;
+  return h}
+
+/* ============ pages ============ */
+function secNav(t,cur){return `<div class="sec-nav">${SUBS(t).map(([k,l])=>`<a href="#/t/${t.typeId}/${k}" class="${k===cur?'cur':''}">${l.replace(/\s*\(\d+\)/,'')}</a>`).join('')}</div>`}
+function typeHead(t,sub){const c=DATA.cats.find(x=>x.Id==t.typeId)||{};return `<h1>${t.typeId} - ${esc(t.typeName)} ${posBadge(t)}</h1><div class="sub">Nhóm cha: ${esc(t.parentId)} - ${esc(t.parentName||catName(t.parentId))} · tạo bởi: <b>${esc(t.createdBy)}</b> · độ tin cậy ${confTag(t.confidence)}</div>`+secNav(t,sub)}
+function pgOverview(t){
+  const s=t.stats||{},c=DATA.cats.find(x=>x.Id==t.typeId)||{},pl=DATA.plan.find(x=>x.Id==t.typeId)||{};
+  let h=typeHead(t,'overview');
+  h+=`<div class="card">${esc(t.summary).replace(/\n/g,'<br>')}</div>`;
+  if(t.prod&&t.prod.summary)h+=`<div class="warn"><b>🔀 Khác biệt PROD vs BETA (${(t.prod.differences||[]).length} mục):</b> ${esc(t.prod.summary)} <a href="#/t/${t.typeId}/prod">Xem chi tiết ›</a></div>`;
+  h+=`<div class="grid"><div class="kv"><b>Categories</b><span>Id ${t.typeId} · StepTotal ${esc(c.StepTotal)} · ${fmtStatus(c.Status)}${pl.Want==1&&c.Status!=1?' → <b class="st1">cần Active</b>':''}</span></div>
+  <div class="kv"><b>Số calllog (beta)</b><span>${s.total!=null?s.total.toLocaleString():'—'}</span></div><div class="kv"><b>Tạo đầu / cuối (beta)</b><span>${esc(s.firstCreate||'—')} → ${esc(s.lastCreate||'—')}</span></div>
+  <div class="kv"><b>StepNo cao nhất trong dữ liệu</b><span>${s.maxStep!=null?s.maxStep:'—'}</span></div><div class="kv"><b>Sử dụng POS</b><span>${posBadge(t)}</span></div><div class="kv"><b>Số SP / bảng / API</b><span>${t.sps.length} / ${t.tables.length} / ${t.externalCalls.length}</span></div></div>`;
+  h+=`<h2>Tóm tắt từng giai đoạn</h2><table><tr><th>Giai đoạn</th><th>Cách xử lý</th><th>Tóm tắt</th></tr>`+STAGES.map(([k,n])=>{const x=t.stages[k]||{};return `<tr><td class="nw"><a href="#/t/${t.typeId}/${k}">${esc(n)}</a></td><td class="nw">${modeTag(x.mode)}</td><td>${esc(x.summary||'—')}</td></tr>`}).join('')+`</table>`;
+  h+=`<h2>Các bước (StepNo) & người xử lý</h2>`+((t.stepsInfo||[]).length?`<table><tr><th>Bước</th><th>Tên</th><th>Người xử lý</th><th>Ghi chú</th></tr>${t.stepsInfo.map(x=>`<tr><td>${esc(x.stepNo)}</td><td>${esc(x.name)}</td><td>${esc(x.who)}</td><td>${esc(x.note)}</td></tr>`).join('')}</table>`:'<span class="mut">—</span>');
+  if(s.steps&&s.steps.length)h+=`<h3>Phân bố StepNo thực tế (beta)</h3><div>${s.steps.map(x=>`<span class="chip">Step ${x.StepNo}: ${x.n}</span>`).join('')}</div>`;
+  if(s.forms&&s.forms.length)h+=`<h3>FromForm (nguồn tạo ghi nhận trong Requests.FromForm)</h3><div>${s.forms.map(x=>`<span class="chip">${esc(x.FromForm)}: ${x.n}</span>`).join('')}</div>`;
+  if((t.slas||[]).length)h+=`<h3>SLA cấu hình (bảng SLAs)</h3><div>${t.slas.map(x=>`<span class="chip">Item ${esc(x.ItemId)} bước ${x.StepNo}: đóng ${x.TimeClose}p / trả lời ${x.TimeReply}p</span>`).join('')}</div>`;
+  if((t.assign||[]).length)h+=`<h3>Assignments cấu hình</h3><div>${t.assign.map(x=>`<span class="chip">Perm ${x.PermissionId}: ${x.n} dòng${x.a?' · '+esc(x.a):''}</span>`).join('')}</div>`;
+  return h}
+function pgStage(t,k){
+  const s=t.stages[k]||{},nm=STAGE_NAME[k];let h=typeHead(t,k);
+  h+=`<h2>${esc(nm)} ${s.mode?modeTag(s.mode):''}</h2><div class="card">${esc(s.summary||'Không có thông tin').replace(/\n/g,'<br>')}</div>`;
+  if(k==='create'){h+=`<h3>Thông tin tạo (inputs)</h3>${list(s.inputs)}<h3>Validate trước khi tạo</h3>${list(s.validation)}<h3>Xác định người xử lý</h3><div class="card">${esc(s.assign||'—')}</div>`}
+  h+=`<h3>Thứ tự xử lý</h3>${olist(s.steps)}<h3>Bằng chứng (file:dòng / SP:dòng)</h3><div>${evChips(s.evidence)||'<span class="mut">—</span>'}</div>`;
+  h+=`<h2>Sơ đồ giai đoạn này</h2><div id="dgHost"></div>`;
+  const sp=t.sps.filter(x=>x.stage===k);
+  if(sp.length)h+=`<h2>SP / hàm liên quan giai đoạn này (${sp.length})</h2>`+spTable(sp,t);
+  const tb=t.tables.filter(x=>x.stage===k);if(tb.length)h+=`<h2>Bảng liên quan</h2>`+tblTable(tb);
+  const ex=t.externalCalls.filter(x=>x.stage===k);if(ex.length)h+=`<h2>Gọi hệ thống ngoài</h2>`+extTable(ex);
+  setTimeout(()=>renderDiagram($('#dgHost'),t,k,{}),0);return h}
+function spBadge(s){const d=normDb(s.db);return `<span class="tag" style="background:${dbColor(d)}">${esc(d)}</span>${s.isPOS||isPosDb(d)?'<span class="tag t-pos">POS</span>':''}`}
+const PST={same:['t-hi','giống'],changed:['t-medium','KHÁC'],betaOnly:['t-low','chỉ BETA'],prodOnly:['t-both','chỉ PROD'],unverified:['t-none','chưa có bản PROD']};
+function prodTag(s){const p=PST[s.prodStatus];return p?`<span class="tag ${p[0]}" title="${esc(s.prodNote||'')}">${p[1]}</span>${s.prodNote?`<div style="font-size:11.5px;color:#555">${esc(s.prodNote)}</div>`:''}`:''}
+function spTable(sp,t,q){return `<table><tr><th>SP / hàm</th><th>DB</th><th>Gọi từ</th><th>Người gọi (caller)</th><th>Giai đoạn</th><th>PROD vs BETA</th><th>Mục đích</th><th>Gọi DB khác</th></tr>`+sp.map(s=>`<tr><td class="mono">${hl(s.name,q)}</td><td>${spBadge(s)}</td><td class="nw">${s.calledFrom==='code'?'<span class="tag t-code">code</span>':s.calledFrom==='sp'?'<span class="tag t-sp">SP</span>':esc(s.calledFrom||'')}</td><td>${hl(s.caller||'',q)}</td><td class="nw">${esc(STAGE_NAME[s.stage]||s.stage||'')}</td><td>${prodTag(s)}</td><td>${hl(s.purpose||'',q)}</td><td>${arr(s.crossDb).map(x=>`<div class="mono">${hl(x,q)}</div>`).join('')}</td></tr>`).join('')+`</table>`}
+function tblTable(a){return `<table><tr><th>Bảng</th><th>DB</th><th>Thao tác</th><th>Giai đoạn</th><th>Ghi chú</th></tr>`+a.map(x=>`<tr><td class="mono">${esc(x.name)}</td><td>${spBadge(x)}</td><td>${esc(x.op)}</td><td class="nw">${esc(STAGE_NAME[x.stage]||x.stage||'')}</td><td>${esc(x.note)}</td></tr>`).join('')+`</table>`}
+function extTable(a){return `<table><tr><th>Đích</th><th>Từ</th><th>Giai đoạn</th><th>Mục đích</th></tr>`+a.map(x=>`<tr><td class="mono">${esc(x.target)}</td><td>${esc(x.from)}</td><td class="nw">${esc(STAGE_NAME[x.stage]||x.stage||'')}</td><td>${esc(x.purpose)}</td></tr>`).join('')+`</table>`}
+function pgSps(t){let h=typeHead(t,'sps')+`<h2>Danh sách SP/hàm được gọi (${t.sps.length})</h2><div class="info">“Gọi từ <b>code</b>” = C# gọi trực tiếp (SqlDBHelper/EF/Dapper); “Gọi từ <b>SP</b>” = SP cha gọi. Thẻ cam <span class="tag t-pos">POS</span> = đối tượng thuộc DB POS_HNI/FRT_POS.</div>`;
+  const order={create:0,conversation:1,reply:2,changeStep:3,complete:4,other:5};const sp=[...t.sps].sort((a,b)=>(order[a.stage]??9)-(order[b.stage]??9));
+  h+=spTable(sp,t);return h}
+function pgTables(t){return typeHead(t,'tables')+`<h2>Bảng dữ liệu (${t.tables.length})</h2>${tblTable(t.tables)}<h2>API / dịch vụ ngoài (${t.externalCalls.length})</h2>${t.externalCalls.length?extTable(t.externalCalls):'<span class="mut">Không có</span>'}`}
+function pgPos(t){return typeHead(t,'pos')+`<h2>Tham chiếu POS (POS_HNI / FRT_POS)</h2>${t.posRefs.length?`<table><tr><th>Đối tượng</th><th>DB</th><th>Loại</th><th>Vai trò</th><th>Gọi từ</th><th>Giai đoạn</th><th>Evidence</th></tr>${t.posRefs.map(p=>`<tr><td class="mono">${esc(p.object)}</td><td>${spBadge(p)}</td><td>${esc(p.kind)}</td><td>${esc(p.role)}</td><td>${esc(p.calledFrom)}</td><td class="nw">${esc(STAGE_NAME[p.stage]||p.stage||'')}</td><td>${evChips(p.evidence)}</td></tr>`).join('')}</table>`:'<span class="mut">Không có</span>'}`}
+function pgNotes(t){return typeHead(t,'notes')+`<h2>⚠️ Điểm bất thường / rủi ro (potentialIssues)</h2>${t.potentialIssues.length?`<div class="warn">${list(t.potentialIssues)}</div>`:'<span class="mut">Không ghi nhận</span>'}<h2>❓ Chưa xác minh được (unknowns)</h2>${t.unknowns.length?`<div class="err">${list(t.unknowns)}</div>`:'<span class="mut">Không</span>'}<p>Độ tin cậy tổng thể: ${confTag(t.confidence)}</p>`}
+function pgProd(t){const p=t.prod||{},d=p.differences||[];
+  const imp={cao:'#c62828','trung bình':'#f9a825',thấp:'#6b7280'};
+  return typeHead(t,'prod')+'<h2>Khác biệt Production so với Beta</h2><div class="info">Nguồn production: <code>ProductionInfo/Schema_Table_SP_Calllog.sql</code> (270 bảng + 1635 SP của FRTCallLogV2). Production là nguồn chân lý; SP ở DB khác (POS_HNI/FRT_POS, FRTInsideV2, FRT_BW, MPOS…) <b>chưa có bản production</b> nên đánh “chưa có bản PROD”.</div>'+
+  '<div class="card">'+esc(p.summary||'Chưa có').replace(/\n/g,'<br>')+'</div>'+
+  (d.length?'<table><tr><th>Khu vực</th><th>Đối tượng</th><th>BETA</th><th>PRODUCTION</th><th>Tác động</th><th>Evidence</th></tr>'+d.map(x=>'<tr><td class="nw">'+esc(STAGE_NAME[x.area]||x.area)+'</td><td class="mono">'+esc(x.object)+'</td><td>'+esc(x.betaBehavior)+'</td><td>'+esc(x.prodBehavior)+'</td><td class="nw"><span class="tag" style="background:'+(imp[x.impact]||'#6b7280')+'">'+esc(x.impact)+'</span></td><td>'+evChips(x.evidence)+'</td></tr>').join('')+'</table>':'<span class="mut">Không có khác biệt thực chất</span>')+
+  ((p.betaOnly||[]).length?'<h3>SP chỉ có ở BETA (production không có)</h3>'+(p.betaOnly||[]).map(x=>'<span class="chip">'+esc(x)+'</span>').join(''):'')+
+  ((p.prodOnly||[]).length?'<h3>SP chỉ có ở PRODUCTION (có caller trong luồng)</h3>'+(p.prodOnly||[]).map(x=>'<span class="chip">'+esc(x)+'</span>').join(''):'')+
+  ((p.notes||[]).length?'<h3>Ghi chú</h3>'+list(p.notes):'')}
+function pgProdCmp(){const C=DATA.prodCmp,rows=T.map(t=>{const s=t.sps,c=k=>s.filter(x=>x.prodStatus===k).length;return{t,ch:c('changed'),bo:c('betaOnly'),po:c('prodOnly'),un:c('unverified'),sm:c('same'),hi:((t.prod&&t.prod.differences)||[]).filter(x=>x.impact==='cao').length,nd:((t.prod&&t.prod.differences)||[]).length}});
+  return '<h1>🔀 So sánh Production vs Beta (DB FRTCallLogV2)</h1><div class="sub">Nguồn: ProductionInfo/Schema_Table_SP_Calllog.sql so với DB beta 10.201.129.60. So sánh sau khi bỏ comment/định dạng.</div>'+
+  '<div class="grid"><div class="kv"><b>SP production</b><span>'+C.sp.prod+'</span></div><div class="kv"><b>SP beta</b><span>'+C.sp.beta+'</span></div><div class="kv"><b>Giống nhau</b><span>'+C.sp.same+'</span></div><div class="kv"><b>Khác nội dung</b><span>'+C.sp.diff+'</span></div><div class="kv"><b>Chỉ có ở PRODUCTION</b><span>'+C.sp.onlyProd+'</span></div><div class="kv"><b>Chỉ có ở BETA</b><span>'+C.sp.onlyBeta+'</span></div><div class="kv"><b>Bảng prod / beta</b><span>'+C.tables.prod+' / '+C.tables.beta+'</span></div><div class="kv"><b>Bảng khác cột</b><span>'+C.tables.diff.length+'</span></div></div>'+
+  '<div class="warn">Khác biệt chung hay gặp: (1) linked server <code>SV_BETA_*</code> → <code>SV_THUC_*</code> (POS_HNI ở beta ↔ <code>SV_THUC_FRT_POS.FRT_POS</code> ở production); (2) nhiều job/SP khóa cứng theo Id, ngày, mã vi phạm khác nhau; (3) <code>Assigners_InsertForRequest</code>, <code>Assigner_Insert</code>, <code>Request_Insert</code>… thay đổi nhánh theo TypeId; (4) một số SP chỉ có ở beta (không chạy trên production) hoặc chỉ có ở production (vd <code>sp_Job_At*Hours</code>).</div>'+
+  '<h2>Theo từng TypeId</h2><table><tr><th>TypeId</th><th>Tên</th><th>SP khác</th><th>Chỉ BETA</th><th>Chỉ PROD</th><th>Chưa có bản PROD</th><th>Giống</th><th>#Khác biệt</th><th>Tác động cao</th></tr>'+rows.map(r=>'<tr><td><a href="#/t/'+r.t.typeId+'/prod"><b>'+r.t.typeId+'</b></a></td><td>'+esc(r.t.typeName)+'</td><td>'+r.ch+'</td><td>'+r.bo+'</td><td>'+r.po+'</td><td>'+r.un+'</td><td>'+r.sm+'</td><td>'+r.nd+'</td><td>'+(r.hi?'<b style="color:#c62828">'+r.hi+'</b>':0)+'</td></tr>').join('')+'</table>'+
+  '<h2>Bảng có khác biệt cột ('+C.tables.diff.length+')</h2><table><tr><th>Bảng</th><th>Khác biệt (+prod = cột chỉ có ở production, +beta = cột chỉ có ở beta)</th></tr>'+C.tables.diff.map(d=>'<tr><td class="mono">'+esc(d.name)+'</td><td>'+d.changes.map(x=>'<div class="mono">'+esc(x)+'</div>').join('')+'</td></tr>').join('')+'</table>'+
+  '<h2>Bảng chỉ có ở production ('+C.tables.onlyProd.length+')</h2><div>'+C.tables.onlyProd.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div><h2>Bảng chỉ có ở beta ('+C.tables.onlyBeta.length+')</h2><div>'+C.tables.onlyBeta.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>'}
+function pgFlow(t){return typeHead(t,'flow')+renderFlow(t)}
+function pgCode(t){setTimeout(()=>renderDiagram($('#dgHost'),t,null,{tabs:true,big:true}),0);return typeHead(t,'code')+`<div class="info">Sơ đồ chi tiết tới tầng code → SP → DB. Chọn tab giai đoạn để lọc. Cuộn chuột = zoom, kéo nền = di chuyển, bấm node = xem chi tiết và highlight đường gọi.</div><div id="dgHost"></div>`}
+
+/* ============ global pages ============ */
+function pgHome(){const by=(f)=>T.filter(f).length;
+  return `<h1>📖 Từ điển luồng xử lý CallLog theo TypeId</h1><div class="sub">Dành cho BA / Tech lead / Dev mới · nguồn: repo CallLogInsideWeb (nhánh master ${esc(DATA.meta.commit)}) + DB FRTCallLogV2 (beta, server 10.201.129.60) + DB POS_HNI + tài liệu Calllog_Processes · sinh ngày ${esc(DATA.meta.generated)}</div>
+  <div class="grid"><div class="kv"><b>Số TypeId còn dùng (PROD)</b><span>${T.length}</span></div><div class="kv"><b>Gọi POS (POS_HNI/FRT_POS)</b><span>${by(t=>t.usesPOS)} type</span></div><div class="kv"><b>Tạo từ SP</b><span>${by(t=>t.stages.create.mode==='sp')} type</span></div><div class="kv"><b>Tạo từ code màn hình</b><span>${by(t=>t.stages.create.mode==='code')} type</span></div><div class="kv"><b>Tạo từ cả 2</b><span>${by(t=>t.stages.create.mode==='both')} type</span></div><div class="kv"><b>Tổng SP đã truy vết</b><span>${DATA.spIndex.length}</span></div></div>
+  <h2>Kiến trúc tổng quát hệ thống CallLog</h2>${archSvg()}
+  <h2>Cách đọc</h2><ul class="ls"><li><b>Cây bên trái</b>: mỗi TypeId gồm Tổng quan, Sơ đồ luồng tổng quát, Sơ đồ chi tiết code, 5 giai đoạn (Tạo mới → Trao đổi → Trả lời → ChangeStep → Hoàn tất) + Khác, danh sách SP, bảng/API, tham chiếu POS, lưu ý.</li>
+  <li><b>Tìm kiếm</b>: ô tìm bên trái lọc cây (TypeId, tên, SP, bảng, nội dung); nhấn <kbd>Enter</kbd> (ở ô bên trái hoặc ô trên cùng) để tìm toàn văn, không phân biệt dấu.</li>
+  <li><b>Màu sơ đồ</b>: xem “Chú giải màu”. Xanh đậm = code C#, xanh lá = SP trong FRTCallLogV2, cam = POS_HNI, đỏ = FRT_POS, các DB khác có màu riêng; bảng = màu nhạt cùng DB.</li>
+  <li><b>Độ tin cậy</b>: <span class="tag t-hi">high</span> đã đối chiếu code+SP+dữ liệu, <span class="tag t-medium">medium</span> còn điểm chưa xác minh (xem “Lưu ý & chưa xác minh”), <span class="tag t-low">low</span> nhiều suy luận.</li></ul>
+  <h2>Quy ước thuật ngữ</h2><table><tr><th>Giai đoạn</th><th>Nơi xử lý trong code</th><th>Ý nghĩa</th></tr>
+  <tr><td>Tạo mới</td><td><code>RequestsController.Create</code> (POST, dòng 135) và các Create* khác; hoặc SP gọi <code>FRTCallLogV2.dbo.Request_Insert</code> (POS, Inside, Call Center, job…)</td><td>Sinh Requests + RequestDetails + Assigners + Conversation đầu</td></tr>
+  <tr><td>Trao đổi</td><td><code>RequestsController.Conversation</code> (dòng 6112) / <code>InsertOrUpdateConversation*</code> / SP <code>Conversation_Insert</code></td><td>Trao đổi qua lại, không đổi bước</td></tr>
+  <tr><td>Trả lời</td><td><code>RequestsController.Reply</code> (dòng 9882)</td><td>Người xử lý bước hiện tại trả lời/duyệt, có thể kích hoạt hệ thống ngoài</td></tr>
+  <tr><td>ChangeStep</td><td><code>RequestsController.ChangeStep</code> (dòng 12633)</td><td>Chuyển calllog sang bước kế tiếp, gán người xử lý bước mới</td></tr>
+  <tr><td>Hoàn tất</td><td><code>RequestsController.Complete</code> (dòng 17366)</td><td>Đóng calllog (và có thể sinh calllog con, đẩy kết quả ngược về POS/Inside)</td></tr></table>
+  <div class="info"><b>Cập nhật theo PRODUCTION:</b> mô tả luồng/SP/sơ đồ đã đối chiếu với script production (<code>ProductionInfo/Schema_Table_SP_Calllog.sql</code>). Mỗi type có mục “Khác biệt PROD vs BETA”; trong bảng SP có cột “PROD vs BETA”; trên sơ đồ: <b>Δ</b> = khác, mờ + “chỉ BETA” = không có ở production, “?” = SP ở DB khác chưa có bản production. Trang “So sánh Production vs Beta” tổng hợp toàn DB.</div><div class="warn"><b>Lưu ý phạm vi:</b> dữ liệu số lượng/bước/Permissions/SLA và bảng Categories lấy từ DB beta (10.201.129.60) vì file production chỉ có schema + SP (không có dữ liệu, function, job). Danh sách 50 TypeId “còn dùng trên production” do người yêu cầu cung cấp. Một số SP do hệ thống ngoài repo (POS app, Inside, Call Center, mobile, SQL Agent job) gọi nên không truy được caller — ghi trong mục “chưa xác minh” của từng type.</div>`}
+function archSvg(){return `<div class="dgwrap" style="padding:8px;overflow:auto"><svg viewBox="0 0 1180 330" width="100%" style="min-width:980px"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8b97a8"/></marker></defs>
+  ${[[20,30,170,60,'#90a4ae','Trình duyệt','View (cshtml) + JS ajax','#fff'],[20,130,170,60,'#00bcd4','Mobile / Outside App / Call Center','API tạo calllog','#fff'],[20,230,170,60,'#ef6c00','POS app / POS_HNI','SP POS: Receipt_SendApprove…','#fff'],
+  [260,30,200,120,'#1565c0','RequestsController','Create / Conversation / Reply\nChangeStep / Complete\n(+ rule engine Type244/Type37)','#fff'],[260,190,200,100,'#42a5f5','Helper C#','SqlDBHelper, EF, Dapper\nTransporter / PaymentGW / RSA','#fff'],
+  [540,30,220,100,'#2e7d32','FRTCallLogV2 (SP)','Request_Insert, Assigners_InsertForRequest\nConversation_Insert, Email_MakeByProcess…','#fff'],[540,170,220,120,'#2e7d32','FRTCallLogV2 (SP theo type)','Request_CupParent_*, POS_Update*\nSP job / auto-complete','#fff'],
+  [850,20,150,70,'#ef6c00','POS_HNI','SP/Bảng POS','#fff'],[1020,20,140,70,'#c62828','FRT_POS','SP/Bảng POS','#fff'],[850,110,150,70,'#6a1b9a','FRTInsideV2','HR / Inside (linked)','#fff'],[1020,110,140,70,'#6d4c41','FRT_BW','BI / hạn mức','#fff'],[850,200,150,70,'#ad1457','MPOS / FRT_MDM / USERVICE','khác','#fff'],[1020,200,140,70,'#00bcd4','API ngoài','PaymentGW, RSA, NVC','#fff']]
+  .map(([x,y,w,h,c,t,s,tc])=>`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${c}"/><text x="${x+8}" y="${y+20}" font-size="12.5" font-weight="700" fill="${tc}">${esc(t)}</text>${s.split('\n').map((l,i)=>`<text x="${x+8}" y="${y+38+i*14}" font-size="10.5" fill="${tc}" opacity=".92">${esc(l)}</text>`).join('')}</g>`).join('')}
+  ${[[190,60,260,70],[190,160,260,110],[190,260,540,250],[460,90,540,80],[460,240,540,230],[650,130,650,170],[760,70,850,55],[760,90,1020,55],[760,240,850,140],[760,240,850,230],[760,230,1020,235],[190,260,540,150]].map(([a,b,c,d])=>`<path d="M${a},${b} C${(a+c)/2},${b} ${(a+c)/2},${d} ${c},${d}" fill="none" stroke="#8b97a8" stroke-width="1.5" marker-end="url(#ah)"/>`).join('')}
+  <text x="20" y="318" font-size="11" fill="#6b7280">POS app có thể gọi trực tiếp FRTCallLogV2.dbo.Request_Insert (tạo calllog) và FRTCallLogV2 gọi ngược POS_HNI (đẩy kết quả duyệt/hoàn tất).</text></svg></div>`}
+function pgLegend(){const dbs=Object.keys(DB_COLOR);
+  return `<h1>🎨 Chú giải màu sơ đồ</h1><div class="sub">Dùng chung cho mọi “Sơ đồ chi tiết code”.</div><h2>Code (C#)</h2><table><tr><th style="width:60px">Màu</th><th>Loại</th><th>Ghi chú</th></tr>${['ui','controller','csharp','api','job'].map(k=>`<tr><td><span class="sw ${k==='api'||k==='ui'?'dash':''}" style="background:${KIND_COLOR[k]};width:40px;height:18px"></span></td><td>${esc(KIND_LABEL[k])}</td><td>${{ui:'View/JS/ajax (viền nét đứt, bo tròn)',controller:'Action MVC trong Controllers/*',csharp:'Helper, service, rule engine, adapter, DAL',api:'HTTP/dịch vụ ngoài (viền nét đứt)',job:'Job SQL Agent / schedule / auto-complete'}[k]}</td></tr>`).join('')}</table>
+  <h2>Stored Procedure / Bảng theo Database</h2><table><tr><th style="width:90px">SP</th><th style="width:90px">Bảng</th><th>Database</th><th>Ghi chú</th></tr>${dbs.map(d=>`<tr><td><span class="sw" style="background:${dbColor(d)};width:60px;height:18px"></span></td><td><span class="sw t" style="background:${dbColor(d)};width:60px;height:18px"></span></td><td><b>${d}</b>${isPosDb(d)?' <span class="tag t-pos">POS</span>':''}</td><td>${{FRTCallLogV2:'DB chính của CallLog',POS_HNI:'DB POS — đánh dấu POS',FRT_POS:'DB POS — đánh dấu POS',FRTInsideV2:'DB Inside/HR (linked server SV_BETA_FRT_INSIDE)',FRT_BW:'DB BI/hạn mức',MPOS:'DB mPOS/notify',FRT_MDM:'Master data hàng hóa',FRT_USERVICE:'User service'}[d]||'DB khác'}</td></tr>`).join('')}</table>
+  <p>Các DB khác hiện trong dữ liệu được gán màu tự động từ bảng màu dự phòng. Node thuộc <b>POS_HNI / FRT_POS</b> có thêm <b>viền đỏ dày</b>. Node dạng bảng được tô nhạt hơn và có nhãn <code>TBL</code>; SP có nhãn <code>SP</code>; mỗi node ghi DB chứa nó và giai đoạn.</p>`}
+function pgMatrix(){const rows=T.map(t=>{const s=t.stats||{},c=DATA.cats.find(x=>x.Id==t.typeId)||{};return{t,total:s.total||0,last:s.lastCreate||'',steps:c.StepTotal}});
+  let sortK='typeId',asc=true;
+  const draw=()=>{const f=($('#mxq')||{value:''}).value,fp=($('#mxp')||{checked:false}).checked;const q=norm(f);
+    let r=rows.filter(x=>(!fp||x.t.usesPOS)&&(!q||norm(x.t.typeId+' '+x.t.typeName+' '+x.t.parentName+' '+x.t.createdBy+' '+x.t.stages.create.mode).includes(q)));
+    r.sort((a,b)=>{const g=x=>sortK==='typeId'?x.t.typeId:sortK==='name'?x.t.typeName:sortK==='total'?x.total:sortK==='sps'?x.t.sps.length:sortK==='pos'?+x.t.usesPOS:sortK==='create'?x.t.stages.create.mode:x.t.typeId;const A=g(a),B=g(b);return(A>B?1:A<B?-1:0)*(asc?1:-1)});
+    $('#mxb').innerHTML=r.map(({t,total,last,steps})=>`<tr><td><a href="#/t/${t.typeId}/overview"><b>${t.typeId}</b></a></td><td><a href="#/t/${t.typeId}/overview">${esc(t.typeName)}</a></td><td>${esc(t.parentId)} - ${esc(t.parentName||'')}</td><td>${modeTag(t.stages.create.mode)}</td><td>${posBadge(t)}</td><td>${steps??''}</td><td>${total.toLocaleString()}</td><td class="nw">${esc(last)}</td><td>${t.sps.length}</td><td>${confTag(t.confidence)}</td></tr>`).join('');$('#mxc').textContent=r.length+' / '+rows.length};
+  setTimeout(()=>{draw();$('#mxq').oninput=draw;$('#mxp').onchange=draw;$$('#mxt th.sortable').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK===k)asc=!asc;else{sortK=k;asc=true}draw()})},0);
+  return `<h1>📊 Bảng tổng hợp ${T.length} TypeId</h1><div class="sub">Lọc nhanh · bấm tiêu đề cột để sắp xếp · <span id="mxc"></span></div><div style="margin:8px 0"><input id="mxq" type="search" placeholder="Lọc theo id/tên/nhóm/…" style="padding:6px 9px;width:320px;border:1px solid var(--line);border-radius:6px"> <label><input type="checkbox" id="mxp"> chỉ POS</label></div>
+  <table id="mxt"><thead><tr><th class="sortable" data-k="typeId">TypeId</th><th class="sortable" data-k="name">Tên</th><th>Nhóm cha</th><th class="sortable" data-k="create">Tạo từ</th><th class="sortable" data-k="pos">POS</th><th>StepTotal</th><th class="sortable" data-k="total">#Calllog (beta)</th><th>Tạo gần nhất</th><th class="sortable" data-k="sps">#SP</th><th>Tin cậy</th></tr></thead><tbody id="mxb"></tbody></table>`}
+function pgPosAll(){const ts=T.filter(t=>t.usesPOS);
+  return `<h1>🅿️ TypeId có gọi SP/bảng POS (POS_HNI, FRT_POS)</h1><div class="sub">${ts.length} / ${T.length} type. Chiều “POS → CallLog” (POS tạo calllog) và “CallLog → POS” (đẩy kết quả sang POS) đều được tính.</div>
+  <table><tr><th>TypeId</th><th>Tên</th><th>Tạo calllog bởi</th><th>Đối tượng POS</th><th>DB</th><th>Vai trò</th><th>Giai đoạn</th></tr>${ts.map(t=>{const refs=t.posRefs.filter(r=>r.kind==='sp'||!r.kind).slice(0,6);const more=t.posRefs.length-refs.length;
+    return `<tr><td><a href="#/t/${t.typeId}/pos"><b>${t.typeId}</b></a></td><td><a href="#/t/${t.typeId}/pos">${esc(t.typeName)}</a></td><td>${modeTag(t.stages.create.mode)}</td><td class="mono">${refs.map(r=>`<div>${esc(r.object)}</div>`).join('')}${more>0?`<div class="mut">+${more} mục khác…</div>`:''}</td><td>${refs.map(r=>`<div>${spBadge(r)}</div>`).join('')}</td><td>${refs.map(r=>`<div style="font-size:12px">${esc((r.role||'').slice(0,110))}</div>`).join('')}</td><td class="nw">${refs.map(r=>`<div>${esc(STAGE_NAME[r.stage]||r.stage||'')}</div>`).join('')}</td></tr>`}).join('')}</table>
+  <h2>Không dùng POS (${T.length-ts.length})</h2><div>${T.filter(t=>!t.usesPOS).map(t=>`<a class="chip" href="#/t/${t.typeId}/overview">${t.typeId} ${esc(t.typeName)}</a>`).join('')}</div>
+  <div class="info">Lưu ý: một số type đẩy dữ liệu qua <b>MPOS</b> (không phải POS_HNI/FRT_POS) hoặc dùng SP báo cáo chung có nhắc POS_HNI nhưng không thuộc luồng nghiệp vụ → không tính là “gọi POS”.</div>`}
+function pgSpIdx(){setTimeout(()=>{const f=()=>{const q=norm($('#spq').value),pp=$('#spp').checked,cc=$('#spc').value;let r=DATA.spIndex.filter(s=>(!q||s.n.includes(q))&&(!pp||s.isPOS)&&(!cc||s.from.includes(cc)));$('#spn').textContent=r.length+' / '+DATA.spIndex.length;$('#spb').innerHTML=r.slice(0,600).map(s=>`<tr><td class="mono">${hl(s.name,$('#spq').value)}</td><td>${spBadge(s)}</td><td>${s.from.map(x=>`<span class="tag ${x==='code'?'t-code':'t-sp'}">${x}</span>`).join('')}</td><td>${s.types.map(t=>`<a class="chip" href="#/t/${t}/sps" title="${esc(TBY[t].typeName)}">${t}</a>`).join('')}</td><td>${s.crossDb.slice(0,4).map(x=>`<div class="mono">${esc(x)}</div>`).join('')}</td></tr>`).join('')+(r.length>600?'<tr><td colspan="5" class="mut">… còn nữa, hãy lọc thêm</td></tr>':'')};
+    $('#spq').oninput=f;$('#spp').onchange=f;$('#spc').onchange=f;f()},0);
+  return `<h1>🗂️ Chỉ mục Stored Procedure</h1><div class="sub">SP/hàm xuất hiện trong luồng của các TypeId, gộp theo tên. <span id="spn"></span></div><div style="margin:8px 0"><input id="spq" type="search" placeholder="Lọc theo tên SP / DB…" style="padding:6px 9px;width:320px;border:1px solid var(--line);border-radius:6px"> <label><input type="checkbox" id="spp"> chỉ POS</label> <select id="spc"><option value="">gọi từ: tất cả</option><option value="code">code C#</option><option value="sp">SP</option></select></div>
+  <table><tr><th>SP / hàm</th><th>DB</th><th>Gọi từ</th><th>TypeId dùng</th><th>Gọi DB khác</th></tr><tbody id="spb"></tbody></table>`}
+function pgCats(){const by={};DATA.plan.forEach(c=>{(by[c.ParentId]=by[c.ParentId]||[]).push(c)});
+  const keepSet=new Set(T.map(t=>t.typeId));const chg=DATA.plan.filter(c=>(c.Want==1&&c.Cur!=1)||(c.Want==0&&c.Cur==1));
+  const row=(c,d)=>{const k=(by[c.Id]||[]);const tg=c.Want==1?'<span class="st1">Active</span>':'<span class="st0">Inactive</span>';const cur=c.Cur==1?'Active':c.Cur==0?'Inactive':'Deleted(2)';const ch=(c.Want==1&&c.Cur!=1)?'<span class="tag t-sp">→ ACTIVE</span>':(c.Want==0&&c.Cur==1)?'<span class="tag t-unknown">→ INACTIVE</span>':'';
+    return `<div class="row" style="margin-left:${d*22}px">${keepSet.has(c.Id)?`<a href="#/t/${c.Id}/overview"><b>${c.Id}</b></a>`:`<b>${c.Id}</b>`} ${esc(c.Desc)} <span class="mut">[hiện tại: ${cur} → đích: ${tg}]</span> ${ch}${keepSet.has(c.Id)?' <span class="tag t-hi">PROD</span>':''}</div>`+k.map(x=>row(x,d+1)).join('')};
+  const roots=DATA.plan.filter(c=>c.ParentId==0||!DATA.plan.some(p=>p.Id==c.ParentId));
+  return `<h1>⚙️ Kế hoạch active/inactive bảng Categories</h1><div class="sub">DB FRTCallLogV2 (mssql-calllog, beta 10.201.129.60). Quy ước Status: 1 = Active, 0 = Inactive, 2 = Deleted (Helpers/XStatus.cs).</div>
+  <div class="warn"><b>Chưa thực thi.</b> Chỉ sinh kế hoạch + script: <code>Categories_ActiveInactive_Plan.sql</code> (có backup, transaction, bước kiểm tra). Quy tắc: Id nằm trong danh sách PROD → Active; leaf ngoài danh sách → Inactive; cha Active nếu còn ≥1 con Active, Inactive nếu mọi con đều Inactive (đệ quy). Dòng Status=2 không thuộc danh sách giữ nguyên.</div>
+  <div class="grid"><div class="kv"><b>Sẽ ACTIVE</b><span>${DATA.plan.filter(c=>c.Want==1&&c.Cur!=1).length}</span></div><div class="kv"><b>Sẽ INACTIVE</b><span>${DATA.plan.filter(c=>c.Want==0&&c.Cur==1).length}</span></div><div class="kv"><b>Giữ nguyên</b><span>${DATA.plan.length-chg.length}</span></div></div>
+  <h2>Cây Categories (Id → Status hiện tại / đích)</h2><div class="tree-cat card">${roots.map(r=>row(r,0)).join('')}</div>`}
+function pgSearch(q){const res=search(q);$('#qMain').value=q;$('#qLeft').value=q;
+  return `<h1>🔎 Kết quả tìm kiếm: “${esc(q)}”</h1><div class="sub">${res.length} kết quả trong ${new Set(res.map(r=>r.t)).size} TypeId (không phân biệt dấu/hoa thường; tất cả từ phải xuất hiện trong cùng mục)</div>`+
+  res.slice(0,300).map(r=>`<div class="sres"><a href="#/t/${r.t}/${r.sec}"><b>${r.t} - ${hl(TBY[r.t].typeName,q)}</b> › ${esc(r.label)}</a><div class="sn">${hl(r.sn,q)}</div></div>`).join('')+(res.length>300?'<div class="mut">… còn nữa, hãy thêm từ khóa</div>':'')}
+
+/* ============ router ============ */
+function route(){
+  const h=location.hash||'#/home';const p=h.replace(/^#\//,'').split('/').map(decodeURIComponent);let html='',crumb='';
+  try{
+    if(p[0]==='t'){const t=TBY[+p[1]];if(!t){html='<h1>Không tìm thấy TypeId</h1>'}else{const k=p[2]||'overview';crumb=`TypeId ${t.typeId} › ${(SUBS(t).find(s=>s[0]===k)||['',''])[1]}`;
+      html=k==='overview'?pgOverview(t):k==='prod'?pgProd(t):k==='flow'?pgFlow(t):k==='code'?pgCode(t):k==='sps'?pgSps(t):k==='tables'?pgTables(t):k==='pos'?pgPos(t):k==='notes'?pgNotes(t):pgStage(t,k);
+      openSet.add(t.typeId);}}
+    else if(p[0]==='search'){html=pgSearch(p.slice(1).join('/'));crumb='Tìm kiếm'}
+    else{const m={prodcmp:pgProdCmp,home:pgHome,legend:pgLegend,matrix:pgMatrix,pos:pgPosAll,spidx:pgSpIdx,cats:pgCats};crumb=(TOP_PAGES.find(x=>x[0]===p[0])||['',''])[1];html=(m[p[0]]||pgHome)()}
+  }catch(e){html='<div class="err">Lỗi hiển thị: '+esc(e.stack||e)+'</div>'}
+  $('#content').innerHTML=html;$('#content').scrollTop=0;$('#crumb').textContent=crumb;buildTree();
+  const sel=$('#tree .tn.sel');if(sel)sel.scrollIntoView({block:'nearest'});
+}
+window.addEventListener('hashchange',route);
+$('#gen').textContent='sinh '+DATA.meta.generated+' · master '+DATA.meta.commit;
+route();
+</script>
+</body>
+</html>
